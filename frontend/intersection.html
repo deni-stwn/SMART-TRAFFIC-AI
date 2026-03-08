@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Traffic AI — Intersection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .card {
+        background: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(51, 65, 85, 0.5);
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              dark: {
+                900: "#0a0e1a",
+                800: "#0f172a",
+                700: "#1e293b",
+                600: "#334155",
+              },
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="bg-dark-900 text-white min-h-screen">
+    <!-- Top Nav -->
+    <nav
+      class="bg-dark-800 border-b border-dark-600 px-6 py-3 flex items-center justify-between"
+    >
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></div>
+        <h1 class="text-lg font-bold tracking-wide">
+          🚦 SMART TRAFFIC AI — CONTROL CENTER
+        </h1>
+      </div>
+      <div class="flex gap-4 text-sm">
+        <a href="/dashboard" class="text-gray-400 hover:text-white transition"
+          >Dashboard</a
+        >
+        <a href="/simulator" class="text-gray-400 hover:text-white transition"
+          >Simulator</a
+        >
+        <a
+          href="/intersection"
+          class="text-green-400 font-semibold border-b-2 border-green-400 pb-1"
+          >Intersection</a
+        >
+      </div>
+    </nav>
+
+    <!-- Content -->
+    <div class="p-4 flex flex-col items-center">
+      <div class="card rounded-xl p-4 inline-block">
+        <canvas id="intersection-canvas" width="700" height="700"></canvas>
+      </div>
+
+      <!-- Info Panel -->
+      <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 max-w-2xl w-full">
+        <div class="card rounded-xl p-3 text-center">
+          <div class="text-xs text-gray-500">Phase</div>
+          <div id="info-phase" class="text-lg font-bold text-green-400">—</div>
+        </div>
+        <div class="card rounded-xl p-3 text-center">
+          <div class="text-xs text-gray-500">Countdown</div>
+          <div id="info-countdown" class="text-lg font-bold text-green-400">
+            0s
+          </div>
+        </div>
+        <div class="card rounded-xl p-3 text-center">
+          <div class="text-xs text-gray-500">Total Vehicles</div>
+          <div id="info-total" class="text-lg font-bold text-white">0</div>
+        </div>
+        <div class="card rounded-xl p-3 text-center">
+          <div class="text-xs text-gray-500">Status</div>
+          <div class="text-lg font-bold text-green-400">● Live</div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script src="/static/traffic_canvas.js"></script>
+    <script>
+      const canvas = document.getElementById("intersection-canvas");
+      const sim = new TrafficCanvasSimulator(canvas);
+
+      const ws = connectWebSocket((data) => {
+        sim.updateState(data);
+
+        let phaseText = data.phase === "A_C" ? "A ↔ C" : "B ↔ D";
+        if (data.is_all_red) {
+          phaseText = "ALL RED 🛑";
+        } else if (data.is_yellow) {
+          phaseText += " (Yellow)";
+        } else if (data.is_red_yellow) {
+          phaseText += " (Starting...)";
+        }
+
+        document.getElementById("info-phase").textContent = phaseText;
+
+        if (data.is_all_red || data.is_yellow || data.is_red_yellow) {
+          document.getElementById("info-countdown").textContent = "—";
+          document.getElementById("info-countdown").className =
+            "text-lg font-bold text-yellow-400";
+          if (data.is_all_red)
+            document.getElementById("info-countdown").className =
+              "text-lg font-bold text-red-500";
+        } else {
+          document.getElementById("info-countdown").textContent =
+            data.green_time_remaining + "s";
+          document.getElementById("info-countdown").className =
+            "text-lg font-bold text-green-400";
+        }
+
+        const v = data.vehicles || {};
+        const total = (v.A || 0) + (v.B || 0) + (v.C || 0) + (v.D || 0);
+        document.getElementById("info-total").textContent = total;
+      });
+    </script>
+  </body>
+</html>
